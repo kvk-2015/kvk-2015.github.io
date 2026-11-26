@@ -22,7 +22,7 @@ setlocal
 :: контент с разрешения правообладателя, открытые потоки. Вопросы, связанные 
 :: с обходом DRM, платного или иным образом ограниченного контента, не поддерживаются
 :: Договор публичной оферты на оказание услуг технической поддержки.docx: https://disk.yandex.ru/i/9S5LApHY89QuDg
-set VideoURL=https://smotrim.ru/video/6179840
+set VideoURL=https://www.1tv.ru/shows/vspomnit-vse/vypuski/anatoliy-karpov-vspomnit-vse-vypusk-ot-21-11-2026
 set head=
 set suffix=
 set series=%%(series)s. 
@@ -34,6 +34,7 @@ set extension=mkv
 set AppPath=%yt-dlp_repository%\yt-dlp.cmd
 set VideoURL=%VideoURL:vkvideo.ru/live-=vkvideo.ru/video-%
 if not exist %AppPath% set AppPath=yt-dlp.exe
+echo "%VideoURL%" | findstr /r "\.1tv\.ru/" >nul && set AppPath=yt-dlp.exe
 if not -%1- == -- (set format=%1 & set enable_format_recommendations=0)
 set tempFileName=%random%.tmp
 call %AppPath% -o "%%template:.!=%%" --windows-filenames --socket-timeout 45 --print-to-file filename %%tempFileName%% --skip-download %%VideoURL%%
