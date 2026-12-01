@@ -57,7 +57,7 @@ call %AppPath% --socket-timeout 45 --print formats_table %VideoURL% >> %filename
 cscript /nologo /e:javascript "%~dpnx0" %filename%
 if %test_prev_downloaded% == 1 call :is_prev_downloaded %filename%
 if -%1- == ---- exit /b
-start "yt-dlp: smotrim" %AppPath% -k -o "%template%" --replace-in-metadata "title" "playlist" "%title%" --windows-filenames --remux-video %extension% --concurrent-fragments 10 --socket-timeout 45 --abort-on-unavailable-fragment --exec "pause " --embed-metadata --postprocessor-args "Metadata+ffmpeg:-metadata duration_string=%duration%" --format %format% %VideoURL%^&exit/b
+start "yt-dlp: smotrim" %comspec% /c %AppPath% -k -o "%template%" --replace-in-metadata "title" "playlist" "%title%" --windows-filenames --remux-video %extension% --concurrent-fragments 10 --socket-timeout 45 --abort-on-unavailable-fragment --exec "pause " --embed-metadata --postprocessor-args "Metadata+ffmpeg:-metadata duration_string=%duration%" --format %format% %VideoURL%
 exit /b
 :firsttv
 :: после редизайна сайта 1tv.ru
@@ -77,7 +77,7 @@ set VideoURL=%new_url%
 ::cscript /nologo /e:javascript "%~dpnx0" %filename%
 if %test_prev_downloaded% == 1 call :is_prev_downloaded %filename%
 if -%1- == ---- exit /b
-start "yt-dlp: 1tv" %AppPath% -k -o "%template%" --replace-in-metadata "title" "%output_file%" "%title%" --windows-filenames --remux-video %extension% --concurrent-fragments 10 --socket-timeout 45 --abort-on-unavailable-fragment --exec "pause " --embed-metadata --postprocessor-args "Metadata+ffmpeg:-metadata duration_string=%duration%" --format %format% %VideoURL%^&exit/b
+start "yt-dlp: 1tv" %comspec% /c %AppPath% -k -o "%template%" --replace-in-metadata "title" "%output_file%" "%title%" --windows-filenames --remux-video %extension% --concurrent-fragments 10 --socket-timeout 45 --abort-on-unavailable-fragment --exec "pause " --embed-metadata --postprocessor-args "Metadata+ffmpeg:-metadata duration_string=%duration%" --format %format% %VideoURL%
 exit /b
 :normal_process
 cscript /nologo /e:javascript "%~dpnx0" %tempFileName%
@@ -108,7 +108,7 @@ for /f %%i in ('cscript /nologo /e:javascript "%~dpnx0" "%filename%" /FORMATRECO
 if %test_prev_downloaded% == 1 call :is_prev_downloaded "%right_filename_to_call%"
 if -%1- == ---- exit /b
 rem --limit-rate 8.5M
-start "yt-dlp: %VideoURL%" %AppPath% -k -o "%template%" --split-chapters --postprocessor-args "SplitChapters+ffmpeg:-map_metadata -1" --video-multistreams --audio-multistreams --windows-filenames --remux-video %extension% --concurrent-fragments 10 --socket-timeout 45 --abort-on-unavailable-fragment --exec "pause " --embed-metadata --format %format% %VideoURL% ^&exit/b
+start "yt-dlp: %VideoURL%" %comspec% /c %AppPath% -k -o "%template%" --split-chapters --postprocessor-args "SplitChapters+ffmpeg:-map_metadata -1" --video-multistreams --audio-multistreams --windows-filenames --remux-video %extension% --concurrent-fragments 10 --socket-timeout 45 --abort-on-unavailable-fragment --exec "pause " --embed-metadata --format %format% %VideoURL%
 :set_template
 set template=%head%%series%%%(title)s [%%(id)s]%suffix%.%%(ext)s
 exit /b
