@@ -61,7 +61,7 @@ start "yt-dlp: smotrim" %comspec% /c %AppPath% -k -o "%template%" --replace-in-m
 exit /b
 :firsttv
 :: после редизайна сайта 1tv.ru
-for /f "tokens=1,2,3,4,5 delims=," %%i in ('cscript /nologo /e:javascript "%~dpnx0" %tempFileName% /GetFirstTVData:"%VideoURL%"') do if not "%%i" == "" set new_url="%%i"&set id=%%j&set json_url=%%k&set duration=%%l&set output_file=%%m
+for /f "tokens=1,2,3,4 delims=~" %%i in ('cscript /nologo /e:javascript "%~dpnx0" %tempFileName% /GetFirstTVData:"%VideoURL%"') do if not "%%i" == "" set new_url="%%i"&set id=%%j&set json_url=%%k&set duration=%%l
 if not defined new_url exit /b
 set /p title=<%tempFileName%
 set template=%head%%title% [+%id%]%suffix%.%extension%
@@ -72,12 +72,12 @@ echo. >> %filename%
 echo %json_url% >> %filename%
 echo %new_url% >> %filename%
 set VideoURL=%new_url%
-::echo. >> %filename%
-::call %AppPath% --socket-timeout 45 --print formats_table %VideoURL% >> %filename%
-::cscript /nologo /e:javascript "%~dpnx0" %filename%
+echo. >> %filename%
+call %AppPath% --socket-timeout 45 --print formats_table %VideoURL% >> %filename%
+cscript /nologo /e:javascript "%~dpnx0" %filename%
 if %test_prev_downloaded% == 1 call :is_prev_downloaded %filename%
 if -%1- == ---- exit /b
-start "yt-dlp: 1tv" %comspec% /c %AppPath% -k -o "%template%" --replace-in-metadata "title" "%output_file%" "%title%" --windows-filenames --remux-video %extension% --concurrent-fragments 10 --socket-timeout 45 --abort-on-unavailable-fragment --exec "pause " --embed-metadata --postprocessor-args "Metadata+ffmpeg:-metadata duration_string=%duration%" --format %format% %VideoURL%
+start "yt-dlp: 1tv" %comspec% /c %AppPath% -k -o "%template%" --replace-in-metadata "title" "master" "%title%" --windows-filenames --remux-video %extension% --concurrent-fragments 10 --socket-timeout 45 --abort-on-unavailable-fragment --exec "pause " --embed-metadata --postprocessor-args "Metadata+ffmpeg:-metadata duration_string=%duration%" --format %format% %VideoURL%
 exit /b
 :normal_process
 cscript /nologo /e:javascript "%~dpnx0" %tempFileName%
@@ -153,7 +153,7 @@ if(url=WSH.Arguments.Named.Item("GetSmotrimData")){var duration = "", s = "", is
     if(new_url && id && json_url && duration)WSH.echo(new_url + "," + id + "," + json_url.slice(25) + "," + duration);
     if(newText)newText = newText.slice(2).replace(re_process_marks, "$1$2").replace(/(\.{3})\./g, "$1");
 }
-if(url=WSH.Arguments.Named.Item("GetFirstTVData")){var duration = "", s = "", is_debug = false, get_next_video = false;
+if(url=WSH.Arguments.Named.Item("GetFirstTVData")){var duration = "", s = "", is_debug = false;
     if(!/:\/\/.*?1tv\.ru\//.test(url))WSH.Quit();
     oExec = WshShell.Exec('curl.exe --silent --raw "' + url + '"');
     while(!oExec.Status || !oExec.StdOut.AtEndOfStream)if(!/<meta property="ya:ovs:content_id" content="(\d+):.*"\/>/.test(oExec.StdOut.ReadAll()))WSH.Quit();
@@ -163,20 +163,16 @@ if(url=WSH.Arguments.Named.Item("GetFirstTVData")){var duration = "", s = "", is
     for(lineIndex in lines){
         if(!/"/.test(line=lines[lineIndex]))continue; s += line + "\r\n";
         if(!id && /"id":\s*(\d+)(?:,|$)/.test(line))id = RegExp.$1;
-        if(/"name":"sd",/.test(line))get_next_video = true;
+        if(/"type":"application\/x-mpegURL"},/.test(line) && cur_url && !new_url)var new_url = cur_url;
         if(!newText && /"title":\s*"(.+)"(?:,|$)/.test(line))newText = DosToWin(decodeURIComponent(encodeURIComponent(RegExp.$1)
             .replace(/(?:%EF%BF%BD){2}/g, ".."))).replace(/\?/g, q_mark).replace(/\\"/g, double_quotes).replace(/:/g, colon);
-        if(/"src":\s*"([^"]+)"/.test(line)){
-            var cur_url = RegExp.$1.replace(/^\/\//, "https://");
-            if(!new_url)var new_url = cur_url;
-            if(!output_file && get_next_video)var output_file = cur_url.replace(/^.*\//, "").replace(/\.[^.]+$/, "");
-        }
+        if(/"src":\s*"([^"]+)"/.test(line))var cur_url = RegExp.$1;
         if(!duration && /"duration":\s*(\d+)/.test(line)){dI = parseInt(RegExp.$1, 10); var HH = Math.floor(dI/3600); dI -= HH * 3600;
             var MM = Math.floor(dI/60); dI -= MM * 60; duration = "" + HH + ":" + ("0" + MM).slice(-2) + ":" + ("0" + dI).slice(-2);
         }
     }
     if(is_debug)fso.CreateTextFile("firsttv_json.txt", true, true).Write(s);
-    if(new_url && id && json_url && duration)WSH.echo(new_url + "," + id + "," + json_url.slice(25) + "," + duration  + "," + output_file);
+    if(new_url && id && json_url && duration)WSH.echo(new_url + "~" + id + "~" + json_url.slice(25) + "~" + duration);
     if(newText)newText = newText.replace(re_process_marks, "$1$2").replace(/(\.{3})\./g, "$1");
 }
 if(WSH.Arguments.Unnamed.Count && (fso.FileExists(fName=WSH.Arguments.Unnamed(0)) || newText)){
