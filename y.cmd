@@ -22,7 +22,7 @@ setlocal
 :: контент с разрешения правообладателя, открытые потоки. Вопросы, связанные 
 :: с обходом DRM, платного или иным образом ограниченного контента, не поддерживаются
 :: Договор публичной оферты на оказание услуг технической поддержки.docx: https://disk.yandex.ru/i/9S5LApHY89QuDg
-set VideoURL=https://www.1tv.ru/shows/slovo-pastyrya/vypuski/slovo-pastyrya-vypusk-ot-21-11-2026
+set VideoURL=https://www.1tv.ru/sport/chempionat-rossii-po-figurnomu-kataniyu-2027/vse-video/pokazatelnye-vystupleniya-chempionat-rossii-po-figurnomu-kataniyu-2027
 set head=
 set suffix=
 set series=%%(series)s. 
@@ -129,6 +129,8 @@ goto:eof */
 // Ссылка на свежий вариант этого батника у меня на GitHub: https://kvk-2015.github.io/y.cmd
 // У меня на компьютере установлена кодировка utf-8, если нужно, чтобы скрипт корректно выполнял поиск по регулярным выражениям на кирилице,
 // сохраните его в кодировке Windows-1251, если она установлена на вашем компьютере
+// Есть батник для скачивания и последующего обновления с GitHub Pages сразу в этой кодировке (и некоторыми патчами):
+// https://kvk-2015.github.io/Обновить%20скрипты%20для%20скачивания%20видео.cmd
 
 var fso = new ActiveXObject("Scripting.FileSystemObject"), fName = "", newText = "", WshShell = new ActiveXObject("WScript.Shell"), url, id, json_url;
 var CodePagesTestsDone = false, CodePages = [], q_mark = decodeURIComponent("%EF%BC%9F"), ellipsis = decodeURIComponent("%E2%80%A6");
@@ -142,18 +144,16 @@ if(url=WSH.Arguments.Named.Item("GetSmotrimData")){var duration = "", s = "", is
     for(lineIndex in lines){
         if(!/"/.test(line=lines[lineIndex]))continue; s += line + "\r\n";
         if(/"anonsConfig"/.test(line))anons_flag = 1; else anons_flag--;
-        if(/"title":\s*"(.+)"(?:,|$)/.test(line) && anons_flag)newText += ". " + DosToWin(decodeURIComponent(encodeURIComponent(RegExp.$1)
-            .replace(/(?:%EF%BF%BD){2}/g, ".."))).replace(/\?/g, q_mark).replace(/\\"/g, double_quotes).replace(/:/g, colon);
+        if(/"title":\s*"(.+)"(?:,|$)/.test(line) && anons_flag)newText += ". " + encodeName(RegExp.$1);
         if(!new_url && /"m3u8":\s*"(.*episode[^"]+)"/.test(line))var new_url = RegExp.$1;
-        if(!duration && /"duration":\s*(\d+)/.test(line)){dI = parseInt(RegExp.$1, 10); var HH = Math.floor(dI/3600); dI -= HH * 3600;
-            var MM = Math.floor(dI/60); dI -= MM * 60; duration = "" + HH + ":" + ("0" + MM).slice(-2) + ":" + ("0" + dI).slice(-2);
-        }
+        if(!duration && /"duration":\s*(\d+)/.test(line))duration = toTimeString(RegExp.$1);
     }
     if(is_debug)fso.CreateTextFile("smotrim_json.txt", true, true).Write(s);
     if(new_url && id && json_url && duration)WSH.echo(new_url + "," + id + "," + json_url.slice(25) + "," + duration);
     if(newText)newText = newText.slice(2).replace(re_process_marks, "$1$2").replace(/(\.{3})\./g, "$1");
 }
 if(url=WSH.Arguments.Named.Item("GetFirstTVData")){var duration = "", s = "", is_debug = false;
+    var split_cmd = "@echo off\r\nchcp 65001 >nul\r\n:: Сохраните скрипт в кодировке utf-8 без BOM, а затем запустите с параметром, чтобы разбить видео на фрагменты\r\n", chapter = [], episodes = false;
     if(!/:\/\/.*?1tv\.ru\//.test(url))WSH.Quit();
     oExec = WshShell.Exec('curl.exe --silent --raw "' + url + '"');
     while(!oExec.Status || !oExec.StdOut.AtEndOfStream)if(!/<meta property="ya:ovs:content_id" content="(\d+):.*"\/>/.test(oExec.StdOut.ReadAll()))WSH.Quit();
@@ -164,16 +164,34 @@ if(url=WSH.Arguments.Named.Item("GetFirstTVData")){var duration = "", s = "", is
         if(!/"/.test(line=lines[lineIndex]))continue; s += line + "\r\n";
         if(!id && /"id":\s*(\d+)(?:,|$)/.test(line))id = RegExp.$1;
         if(/"type":"application\/x-mpegURL"},/.test(line) && cur_url && !new_url)var new_url = cur_url;
-        if(!newText && /"title":\s*"(.+)"(?:,|$)/.test(line))newText = DosToWin(decodeURIComponent(encodeURIComponent(RegExp.$1)
-            .replace(/(?:%EF%BF%BD){2}/g, ".."))).replace(/\?/g, q_mark).replace(/\\"/g, double_quotes).replace(/:/g, colon);
+        if(!newText && /"title":\s*"(.+)"(?:,|$)/.test(line))newText = encodeName(RegExp.$1);
         if(/"src":\s*"([^"]+)"/.test(line))var cur_url = RegExp.$1;
-        if(!duration && /"duration":\s*(\d+)/.test(line)){dI = parseInt(RegExp.$1, 10); var HH = Math.floor(dI/3600); dI -= HH * 3600;
-            var MM = Math.floor(dI/60); dI -= MM * 60; duration = "" + HH + ":" + ("0" + MM).slice(-2) + ":" + ("0" + dI).slice(-2);
+        if(!duration && /"duration":\s*(\d+)/.test(line))duration = toTimeString(RegExp.$1);
+        if(!chapter_count && /"episodes":\[\{/.test(line)){episodes = true; var chapter_count = 1}
+        if(episodes){
+            if(/"name":"([^"]+)"/.test(line))chapter.push(encodeName(RegExp.$1));
+            if(/"from":([^,]+),/.test(line))chapter.push(""+parseInt(RegExp.$1, 10)-1);
+            if(/"to":([^,]+),/.test(line)){
+                split_cmd += 'ffmpeg -ss ' + toTimeString(chapter[1]) + ' -to ' + toTimeString(RegExp.$1) +
+                ' -i %1 -acodec copy -vcodec copy -sn -map_metadata -1 "' + ("000" + chapter_count++).slice(-3) + ' ' + chapter[0] + '.ts"\r\n';
+                chapter = [];
+            }
+            if(/\],$/.test(line))episodes = false;
         }
     }
     if(is_debug)fso.CreateTextFile("firsttv_json.txt", true, true).Write(s);
+    if(chapter_count)fso.CreateTextFile("firsttv_split.cmd", true, true).Write(split_cmd);
     if(new_url && id && json_url && duration)WSH.echo(new_url + "~" + id + "~" + json_url.slice(25) + "~" + duration);
     if(newText)newText = newText.replace(re_process_marks, "$1$2").replace(/(\.{3})\./g, "$1");
+}
+function toTimeString(duration){
+    var dI = parseInt(duration, 10);
+    var HH = Math.floor(dI/3600); dI -= HH * 3600;
+    var MM = Math.floor(dI/60); dI -= MM * 60;
+    return "" + HH + ":" + ("0" + MM).slice(-2) + ":" + ("0" + dI).slice(-2);
+}
+function encodeName(s){
+    return decodeURIComponent(encodeURIComponent(s).replace(/(?:%EF%BF%BD){2}/g, "..")).replace(/\?/g, q_mark).replace(/\\"/g, double_quotes).replace(/:/g, colon);
 }
 if(WSH.Arguments.Unnamed.Count && (fso.FileExists(fName=WSH.Arguments.Unnamed(0)) || newText)){
     if(1*WSH.Arguments.Named.Item("toUTF-8")){
